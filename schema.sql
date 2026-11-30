@@ -22,4 +22,4 @@ CREATE USER 'ghpp-read-write' IDENTIFIED BY 'abc123!!';
 GRANT SELECT, INSERT, UPDATE, DELETE ON ghpp.*
     TO 'ghpp-read-write';
 
-FLUSH PRIVLEGES;
+FLUSH PRIVILEGES;
