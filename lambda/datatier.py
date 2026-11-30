@@ -1,0 +1,6 @@
+USE sys;
+
+CREATE DATABASE IF NOT EXISTS ghpp;
+
+USE ghpp;
+
