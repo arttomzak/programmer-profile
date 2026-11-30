@@ -17,6 +17,7 @@ def lambda_handler(event, context):
         rds_pwd = configur.get('rds', 'user_pwd')
         rds_dbname = configur.get('rds', 'db_name')
 
+        username = "arttomzak"
         token = configur.get('github', 'token')
 
         dbConn = datatier.get_dbConn(rds_endpoint, rds_portnum, rds_username, rds_pwd, rds_dbname)
@@ -25,16 +26,10 @@ def lambda_handler(event, context):
         # print("number of profiles:", row[0])
         # return api_utils.success(200, row[0])
 
-        query = 'query { user(login: "arttomzak") { repositories {totalCount}}}'
+        data = operations.query_repos(username, token)
+        res = operations.calculate_langs_loc(data)
 
-        resp = requests.post("https://api.github.com/graphql",
-                            json={'query': query},
-                            headers={"Authorization": f"Bearer {token}"})
-
-        print(resp.json())
-        if resp.status_code != 200:
-            raise Exception(f"GitHub API error: {str(resp.status_code)}")
-        return api_utils.success(200, resp.json())
+        return api_utils.success(200, res)
 
 
     except Exception as err:
