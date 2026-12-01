@@ -2,6 +2,7 @@ import requests
 import datatier
 import json
 import datetime
+import gemini_api
 
 query = '''
 query($login: String!) { 
@@ -51,6 +52,18 @@ def calculate_langs_loc(repos):
 
     return res
 
+
+def collect_readmes(repos):
+    """Collect nonempty repository READMEs with labels for the summary prompt."""
+    readmes = []
+    for repo in repos:
+        readme = repo.get("readme") or {}
+        text = readme.get("text")
+        if isinstance(text, str) and text.strip():
+            readmes.append(f"Repository: {repo['name']}\nREADME:\n{text}")
+    return readmes
+
+
 def get_profile(dbConn, username, token):
     query = """
     SELECT * FROM profiles WHERE username = %s AND created_at >= (UTC_TIMESTAMP() - INTERVAL 1 DAY);
@@ -89,15 +102,7 @@ def assemble_profile(dbConn, username, token):
     repos = query_repos(username, token)
     langs_loc = calculate_langs_loc(repos)
 
-    readmes = []
-    for repo in repos:
-        readme = repo.get("readme")
-
-        if readme: # not none
-            readmes.append(repo['name'] + ": " + readme["text"])
-
-    # summary = get_summary(readmes)
-    summary = "placeholder summary"
+    summary = get_summary(collect_readmes(repos))
 
     row = datatier.retrieve_one_row(dbConn, "SELECT COUNT(*) FROM profiles WHERE username = %s", [username])
 
@@ -125,7 +130,8 @@ def assemble_profile(dbConn, username, token):
 
 
 def get_summary(readmes):
-    pass 
+    """Turn a list of labeled README strings into one Gemini profile summary."""
+    return gemini_api.generate_summary("\n\n".join(readmes))
 
 
 def get_comparison(dbConn, username1, username2, token):

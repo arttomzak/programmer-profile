@@ -1,0 +1,86 @@
+# Gemini helper
+
+`gemini_api.py` uses the backend's existing `requests` dependency to call the
+Gemini REST API. It provides:
+
+- `ask_gemini(prompt)`: send one prompt and return the response text.
+- `generate_summary(readmes_text)`: summarize combined repository README text.
+
+## Use in the Lambda backend
+
+Deploy `gemini_api.py` beside `lambda_function.py`. Configure `GEMINI_API_KEY`
+on the Lambda function that will make the request. `GEMINI_MODEL` is optional
+and defaults to `gemini-3.5-flash-lite`. Select a model available to your
+project that supports the configured LOW thinking level.
+The function needs `requests` in its package or an attached layer and outbound
+HTTPS access. Each attempt has a 10-second connection timeout and a 60-second
+read timeout. Transient HTTP 500/502/503/504 errors are retried twice, with waits
+of roughly 1 and 2 seconds plus jitter. Allow for up to three attempts when
+setting the Lambda timeout. Other HTTP errors and network timeouts return
+immediately without automatic retries.
+
+The profile builder is connected to the Gemini summary helper:
+
+```text
+GET /profile/{user} on a cache miss, or an allowed POST refresh
+    -> assemble_profile()
+    -> query_repos(): GitHub repositories, language sizes, and README text
+    -> get_summary(): combine nonempty READMEs with repository labels
+    -> generate_summary(): Gemini generates the profile summary
+    -> save the summary and language statistics in profiles
+    -> return the profile to the frontend
+```
+
+The current GitHub query requests `README.md` at the root of each repository's
+default HEAD and up to 100 public, owned, non-fork repositories. Missing, null,
+or blank README text is skipped. If no README text is available, the helper
+returns its explanatory empty message without calling Gemini. If Gemini fails,
+the error propagates before the profile is written, so the existing database
+record is not replaced with a placeholder or incomplete summary.
+
+Fresh cached profiles return their saved summaries without contacting GitHub
+or Gemini. A POST refresh after the one-hour cooldown rebuilds an older profile
+using Gemini; profiles also rebuild when their one-day cache expires.
+
+The string interface remains available for other callers:
+
+```python
+from gemini_api import generate_summary
+
+# readmes_text is the combined text collected by your GitHub fetching code.
+summary = generate_summary(readmes_text)
+```
+
+`operations.get_summary(readmes)` also accepts a list of already labeled README
+strings and combines them for `generate_summary()`. The Gemini helper itself
+does not fetch GitHub content or access RDS.
+
+The summary uses the first 60,000 characters of supplied README text, so it
+describes the supplied excerpts rather than guaranteeing coverage of every
+repository. This is a character limit, not a token count or quota guarantee.
+An empty README string returns an explanatory message without making an API call.
+Incomplete or blocked model responses raise `GeminiError` rather than being
+stored as a completed summary.
+
+## Troubleshooting
+
+The helper reports timeouts, network failures, HTTP failures, and invalid
+responses with general messages. HTTP failures include the status code.
+Invalid or incomplete output is rejected before it can be used as a summary.
+
+- Missing `GEMINI_API_KEY`: set the variable in the terminal running Python or
+  on the deployed Lambda function.
+- HTTP 400/401/403: check the key, its restrictions, project permissions, and
+  selected model. Some free projects require verification in AI Studio.
+- HTTP 404: check model availability for your account and the `GEMINI_MODEL` value.
+- HTTP 429: check request and token quotas in AI Studio before retrying.
+- HTTP 503: Google's service is temporarily overloaded or unavailable. The
+  helper retries twice automatically; if it still fails, wait a few minutes
+  before rerunning the command. A 503 alone does not indicate an invalid key.
+- Timeout or network failure: check connectivity, the selected model, project
+  quota, and service availability. The connection timeout is 10 seconds and the
+  read timeout is 60 seconds. A Lambda connected to a VPC also needs an outbound
+  route to the public API.
+
+See Google's [API reference](https://ai.google.dev/api/generate-content) and
+[rate-limit guide](https://ai.google.dev/gemini-api/docs/rate-limits).
