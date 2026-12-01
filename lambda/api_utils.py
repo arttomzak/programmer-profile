@@ -33,7 +33,7 @@ def success(status_code, body):
 
   return {
     'statusCode': status_code,
-    'headers': {'Access-Control-Allow-Origin': '*'},
+    'headers': {'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json'},
     'body': json.dumps(body)
   }
 
@@ -52,7 +52,7 @@ def error(status_code, message):
   -------
   dict
     'status_code'
-    'body' contains the error message
+    'body' contains a JSON object with a 'message' field
   """
 
   if status_code < 400 or status_code >= 600:
@@ -63,6 +63,6 @@ def error(status_code, message):
 
   return {
     'statusCode': status_code,
-    'headers': {'Access-Control-Allow-Origin': '*'},
-    'body': json.dumps(message)
+    'headers': {'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json'},
+    'body': json.dumps({'message': message})
   }

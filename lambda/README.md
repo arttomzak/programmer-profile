@@ -114,6 +114,15 @@ errors instead of returning placeholder comparison scores.
 
 See Google's [structured output documentation](https://ai.google.dev/gemini-api/docs/structured-output).
 
+## API error responses
+
+`api_utils.error()` preserves the HTTP error status and returns a JSON object
+with a `message` field, for example `{"message": "User missing not found"}`.
+The frontend reads this field to display the backend's error details. Successful
+and failed responses both include `Content-Type: application/json` and the
+existing CORS header. The handler's status mappings remain 400 for missing users,
+429 for refresh cooldowns, and 500 for other failures.
+
 ## Troubleshooting
 
 The helper reports timeouts, network failures, HTTP failures, and invalid
