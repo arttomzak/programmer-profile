@@ -5,6 +5,8 @@ Gemini REST API. It provides:
 
 - `ask_gemini(prompt)`: send one prompt and return the response text.
 - `generate_summary(readmes_text)`: summarize combined repository README text.
+- `compare_summaries(summary1, summary2)`: return a project similarity score
+  from 0 to 50 and an explanation.
 
 ## Use in the Lambda backend
 
@@ -62,11 +64,62 @@ An empty README string returns an explanatory message without making an API call
 Incomplete or blocked model responses raise `GeminiError` rather than being
 stored as a completed summary.
 
+## Compare saved project summaries
+
+`get_comparison()` handles `GET /compare/{user1}/{user2}`. It loads both profiles
+through `get_profile()`, reusing profiles cached within one day and rebuilding
+missing or stale profiles. It then calls the existing Gemini helper:
+
+```python
+from gemini_api import compare_summaries
+
+project_comparison = compare_summaries(profile1["summary"], profile2["summary"])
+project_score = project_comparison["project_score"]
+explanation = project_comparison["explanation"]
+```
+
+The helper requests a structured JSON response, validates the score's type and
+0-50 range, and requires a nonempty explanation. Invalid model responses raise
+`GeminiError`. Both input summaries must be nonempty text; empty inputs raise
+`ValueError` without an API call.
+
+The prompt scores project purposes, domains, and functionality. Programming
+language overlap is excluded because the backend scores it separately. The
+model's score is a heuristic for comparing the supplied project descriptions.
+It is not a measurement of personal compatibility.
+
+`cosine_similarity(languages1, languages2)` compares dictionaries of estimated
+lines per language on a 0-1 scale. It aligns entries by language name and treats
+absent languages as zero. Proportional language mixes score 1 regardless of total
+lines; portfolios with no shared languages score 0. If either dictionary is
+empty or contains only zero counts, it returns 0 because language similarity
+cannot be established.
+
+The comparison operation scales that result to 0-50 and adds Gemini's project
+score. Each component contributes up to 50 points, giving an overall score from
+0 to 100:
+
+```python
+language_score = cosine_similarity(profile1["languages"], profile2["languages"]) * 50
+overall_score = language_score + project_score
+```
+
+The route returns `username1`, `username2`, `overall_score`, `language_score`,
+`project_score`, and `explanation`. Both component scores use the 0-50 scale;
+the frontend displays them out of 50 and the overall score as a percentage.
+For example, a cosine similarity of 0.8 and a project score of 40 give a
+language score of 40 and an overall score of 80. Comparisons are calculated on
+each request and are not stored in the database. Gemini failures propagate as
+errors instead of returning placeholder comparison scores.
+
+See Google's [structured output documentation](https://ai.google.dev/gemini-api/docs/structured-output).
+
 ## Troubleshooting
 
 The helper reports timeouts, network failures, HTTP failures, and invalid
 responses with general messages. HTTP failures include the status code.
-Invalid or incomplete output is rejected before it can be used as a summary.
+Invalid or incomplete output is rejected before it can be used as a summary
+or comparison, including project scores outside the 0-50 range.
 
 - Missing `GEMINI_API_KEY`: set the variable in the terminal running Python or
   on the deployed Lambda function.

@@ -2,6 +2,7 @@ import requests
 import datatier
 import json
 import datetime
+import math
 import gemini_api
 
 query = '''
@@ -134,23 +135,35 @@ def get_summary(readmes):
     return gemini_api.generate_summary("\n\n".join(readmes))
 
 
+def cosine_similarity(languages1, languages2):
+    """Compare language-to-LOC maps on a 0-1 scale; missing data scores zero."""
+    magnitude1 = math.sqrt(sum(lines ** 2 for lines in languages1.values()))
+    magnitude2 = math.sqrt(sum(lines ** 2 for lines in languages2.values()))
+    if magnitude1 == 0 or magnitude2 == 0:
+        return 0.0
+
+    dot_product = sum(
+        lines * languages2.get(language, 0)
+        for language, lines in languages1.items()
+    )
+    # Clamp floating-point rounding at the limits of the nonnegative LOC scale.
+    return max(0.0, min(1.0, dot_product / (magnitude1 * magnitude2)))
+
+
 def get_comparison(dbConn, username1, username2, token):
+    """Load cached or rebuilt profiles and combine two 0-50 similarity scores."""
     profile1 = get_profile(dbConn, username1, token)
     profile2 = get_profile(dbConn, username2, token)
 
-    # cosine similarity comparing the two profiles language loc dictionaries 0-100
-
-    # project readme similarity 0- 100
-
-    # combine them 50/50 weighted into a 0-100 score
-
-    explanation = "placeholder!!"
+    language_score = cosine_similarity(profile1["languages"], profile2["languages"]) * 50
+    project_comparison = gemini_api.compare_summaries(profile1["summary"], profile2["summary"])
+    project_score = project_comparison["project_score"]
 
     return {
         "username1": username1,
         "username2": username2,
-        "language_similarity": 92,
-        "readme_similarity": 82,
-        "total_similarity": 87,
-        "explanation": explanation,
+        "language_score": language_score,
+        "project_score": project_score,
+        "overall_score": language_score + project_score,
+        "explanation": project_comparison["explanation"],
     }
