@@ -9,6 +9,7 @@ query($login: String!) {
         repositories(first: 100, ownerAffiliations: OWNER, isFork: false, privacy: PUBLIC, orderBy: {field: PUSHED_AT, direction: DESC}) {
             nodes {
                 name
+                readme: object(expression: "HEAD:README.md") { ... on Blob { text }}
                 languages(first: 100) {
                     edges {
                         size
@@ -88,7 +89,15 @@ def assemble_profile(dbConn, username, token):
     repos = query_repos(username, token)
     langs_loc = calculate_langs_loc(repos)
 
-    summary = "placeholder!"
+    readmes = []
+    for repo in repos:
+        readme = repo.get("readme")
+
+        if readme: # not none
+            readmes.append(repo['name'] + ": " + readme["text"])
+
+    # summary = get_summary(readmes)
+    summary = "placeholder summary"
 
     row = datatier.retrieve_one_row(dbConn, "SELECT COUNT(*) FROM profiles WHERE username = %s", [username])
 
@@ -112,4 +121,30 @@ def assemble_profile(dbConn, username, token):
         "created_at": datetime.datetime.utcnow().isoformat(),
         "summary": summary,
         "languages": langs_loc,
+    }
+
+
+def get_summary(readmes):
+    pass 
+
+
+def get_comparison(dbConn, username1, username2, token):
+    profile1 = get_profile(dbConn, username1, token)
+    profile2 = get_profile(dbConn, username2, token)
+
+    # cosine similarity comparing the two profiles language loc dictionaries 0-100
+
+    # project readme similarity 0- 100
+
+    # combine them 50/50 weighted into a 0-100 score
+
+    explanation = "placeholder!!"
+
+    return {
+        "username1": username1,
+        "username2": username2,
+        "language_similarity": 92,
+        "readme_similarity": 82,
+        "total_similarity": 87,
+        "explanation": explanation,
     }

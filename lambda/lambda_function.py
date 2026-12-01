@@ -53,7 +53,14 @@ def lambda_handler(event, context):
 
 
         # GET /compare/{user1}/{user2}
-        # TODO: yo
+        if http_method == "GET" and resource == "/compare/{user1}/{user2}":
+            username1 = params.get("user1") # get username from path parameter
+            username2 = params.get("user2")
+            if username1 is None or username2 is None:
+                raise Exception("username not found")
+
+            comparison = operations.get_comparison(dbConn, username1, username2, token)
+            return api_utils.success(200, comparison)
 
 
         return api_utils.error(400, f"questionable route: {http_method} {resource}")
