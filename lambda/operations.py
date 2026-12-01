@@ -1,8 +1,8 @@
 import requests 
 
 query = '''
-query { 
-    user(login: "arttomzak") {
+query($login: String!) { 
+    user(login: $login) {
         repositories(first: 100, ownerAffiliations: OWNER, isFork: false, privacy: PUBLIC, orderBy: {field: PUSHED_AT, direction: DESC}) {
             nodes {
                 name
@@ -18,23 +18,23 @@ query {
         }
     }
 }
-
 '''
 
 def query_repos(username, token):
     resp = requests.post("https://api.github.com/graphql",
-                            json={'query': query},
+                            json={'query': query, 'variables': {'login': username}},
                             headers={"Authorization": f"Bearer {token}"})
 
-    print(resp.json())
     if resp.status_code != 200:
-        raise Exception(f"GitHub API error: {str(resp.status_code)}")
+        raise Exception(f"GH API error: {str(resp.status_code)}")
 
+    gh_user = resp.json().get('data', {}).get('user')
+    if not gh_user:
+        raise Exception(f"User {username} not found")
 
-    data = resp.json()['data']['user']['repositories']['nodes']
-    print("num repos:", len(data))
+    repos = gh_user['repositories']['nodes']
+    return repos
 
-    return data
 
 def calculate_langs_loc(repos):
     res = {}
