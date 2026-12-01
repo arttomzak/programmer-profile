@@ -1,4 +1,7 @@
 import requests 
+import datatier
+import json
+import datetime
 
 query = '''
 query($login: String!) { 
@@ -46,3 +49,67 @@ def calculate_langs_loc(repos):
             res[lang] = res.get(lang, 0) + (size // 35)
 
     return res
+
+def get_profile(dbConn, username, token):
+    query = """
+    SELECT * FROM profiles WHERE username = %s AND created_at >= (UTC_TIMESTAMP() - INTERVAL 1 DAY);
+    """
+    row = datatier.retrieve_one_row(dbConn, query, [username])
+
+    # if a row exists within last hour return the "cached" profile
+    if row:
+
+        return {
+            "username": row[0],
+            "created_at": row[1].isoformat(),
+            "summary": row[2],
+            "languages": json.loads(row[3]), # retrieve as string, convert to json dict
+        }
+
+    # else we gotta assemble it 
+    return assemble_profile(dbConn, username, token)
+
+def post_profile(dbConn, username, token):
+    query = """
+    SELECT * FROM profiles WHERE username = %s AND created_at >= (UTC_TIMESTAMP() - INTERVAL 1 HOUR);
+    """
+    row = datatier.retrieve_one_row(dbConn, query, [username])
+
+    if row:
+        raise Exception("cooldown!!")
+
+    # no row calculated within the last hour, good to assemble
+    
+    profile = assemble_profile(dbConn, username, token)
+    return profile
+
+
+def assemble_profile(dbConn, username, token):
+    repos = query_repos(username, token)
+    langs_loc = calculate_langs_loc(repos)
+
+    summary = "placeholder!"
+
+    row = datatier.retrieve_one_row(dbConn, "SELECT COUNT(*) FROM profiles WHERE username = %s", [username])
+
+    
+
+    if row[0] > 0:
+        update_query = """
+        UPDATE profiles SET created_at = UTC_TIMESTAMP(), summary = %s, languages = %s WHERE username = %s;
+        """
+        datatier.perform_action(dbConn, update_query, [summary, json.dumps(langs_loc), username]) # store json dict as a string in the db
+    else:
+        # new insert 
+        insert_query = """
+        INSERT INTO profiles (username, created_at, summary, languages) VALUES (%s, UTC_TIMESTAMP(), %s, %s);
+        """
+        datatier.perform_action(dbConn, insert_query, [username, summary, json.dumps(langs_loc)]) # store json dict as a string in the db
+
+
+    return {
+        "username": username,
+        "created_at": datetime.datetime.utcnow().isoformat(),
+        "summary": summary,
+        "languages": langs_loc,
+    }
