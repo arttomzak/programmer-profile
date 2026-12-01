@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>GitHub Programmer Profile</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="config.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <h1>GitHub Programmer Profile</h1>
+      <p>See your estimated code by language and a summary of your public projects.</p>
+
+      <form id="profile-form">
+        <label for="username">GitHub username or profile link</label>
+        <div class="form-row">
+          <input id="username" name="username" type="text" placeholder="octocat or https://github.com/octocat" required autocomplete="off" spellcheck="false" aria-describedby="profile-help">
+          <button type="submit">Get profile</button>
+        </div>
+        <p id="profile-help" class="note">Profiles are cached for one day. You can request a refresh after loading a profile.</p>
+      </form>
+
+      <p id="status" role="status" aria-live="polite"></p>
+      <p id="error" role="alert" hidden></p>
+
+      <section id="profile" aria-labelledby="profile-heading" hidden>
+        <div class="section-heading">
+          <h2 id="profile-heading">Profile</h2>
+          <button id="refresh-button" type="button">Refresh profile</button>
+        </div>
+        <p id="updated-at" class="note"></p>
+        <p class="note">Refreshes are subject to the server's cooldown.</p>
+
+        <h3>Languages</h3>
+        <p>Estimated total lines: <strong id="total-lines"></strong></p>
+        <div class="table-container">
+          <table>
+            <caption class="visually-hidden">Estimated code by programming language</caption>
+            <thead>
+              <tr>
+                <th scope="col">Language</th>
+                <th scope="col">Estimated lines</th>
+                <th scope="col">Share of code</th>
+              </tr>
+            </thead>
+            <tbody id="languages"></tbody>
+          </table>
+        </div>
+        <p class="note">Line counts are estimates based on repository language sizes, not a count of lines personally authored.</p>
+
+        <h3>Project summary</h3>
+        <p id="summary" class="multiline"></p>
+      </section>
+
+      <section id="compare" aria-labelledby="compare-heading" hidden>
+        <h2 id="compare-heading">Compare with a friend</h2>
+        <form id="compare-form">
+          <label for="friend">Friend's GitHub username or profile link</label>
+          <div class="form-row">
+            <input id="friend" name="friend" type="text" placeholder="Enter another GitHub username" required autocomplete="off" spellcheck="false">
+            <button type="submit">Compare profiles</button>
+          </div>
+        </form>
+
+        <div id="comparison" hidden>
+          <h3 id="comparison-heading">Compatibility</h3>
+          <dl class="scores">
+            <div><dt>Overall compatibility</dt><dd id="overall-score"></dd></div>
+            <div><dt>Language similarity</dt><dd id="language-score"></dd></div>
+            <div><dt>Project similarity</dt><dd id="project-score"></dd></div>
+          </dl>
+          <p class="note">Language and project similarity each contribute up to 50 points to the overall score out of 100.</p>
+          <p id="explanation" class="multiline"></p>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
