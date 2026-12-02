@@ -1,5 +1,3 @@
-"""Gemini text generation, README summaries, and project comparisons."""
-
 import json
 import os
 import random
@@ -50,7 +48,7 @@ COMPARISON_SCHEMA = {
 
 
 class GeminiError(RuntimeError):
-    """A configuration, network, or response error from the Gemini helper."""
+    # a configuration, network, or response error from the Gemini helper
 
 
 def _get_configuration():
@@ -64,7 +62,6 @@ def _get_configuration():
 
 
 def ask_gemini(prompt, *, system_instruction=None, response_schema=None):
-    """Send one bounded text request and return the completed response text."""
     if not isinstance(prompt, str) or not prompt.strip():
         raise ValueError("The Gemini prompt must be nonempty text.")
     if len(prompt) > MAX_INPUT_CHARACTERS:
@@ -101,11 +98,11 @@ def ask_gemini(prompt, *, system_instruction=None, response_schema=None):
 
         if response.status_code not in RETRYABLE_STATUS_CODES or attempt == MAX_ATTEMPTS - 1:
             break
-        # Space out retries to give a temporarily overloaded service time to recover.
+        # space out retries to give a temporarily overloaded service time to recover
         time.sleep(2 ** attempt + random.uniform(0, 0.5))
 
     if not response.ok:
-        # Do not echo response bodies or request headers, which can contain secrets.
+        # do not echo response bodies or request headers, which can contain secrets
         raise GeminiError(f"Gemini request failed (HTTP {response.status_code}).")
 
     try:
@@ -127,7 +124,6 @@ def ask_gemini(prompt, *, system_instruction=None, response_schema=None):
 
 
 def generate_summary(readmes_text):
-    """Summarize combined, labeled README text; limit the input to 60,000 characters."""
     if not isinstance(readmes_text, str):
         raise ValueError("README content must be text.")
     if not readmes_text.strip():
@@ -139,7 +135,6 @@ def generate_summary(readmes_text):
 
 
 def compare_summaries(summary1, summary2):
-    """Return a validated 0-50 project similarity score and explanation."""
     if any(not isinstance(summary, str) or not summary.strip() for summary in (summary1, summary2)):
         raise ValueError("Both project summaries must be nonempty text.")
 
@@ -155,7 +150,7 @@ def compare_summaries(summary1, summary2):
         score = result["project_score"]
         explanation = result["explanation"]
         max_score = COMPARISON_SCHEMA["properties"]["project_score"]["maximum"]
-        # Reject booleans, non-numeric values, NaN, infinity, and out-of-range scores.
+        # reject booleans, non-numeric values, NaN, infinity, and out-of-range scores
         if (
             type(score) not in (int, float) or not 0 <= score <= max_score
             or not isinstance(explanation, str) or not explanation.strip()
